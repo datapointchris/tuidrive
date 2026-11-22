@@ -278,11 +278,10 @@ func emitFrame(stdout io.Writer, name string, frame ptyscreen.Frame, out string)
 		return nil
 	}
 	base := filepath.Join(out, name)
-	if err := os.WriteFile(base+".txt", []byte(frame.Text()), 0o644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(base+".style", []byte(frame.Style()), 0o644); err != nil {
-		return err
+	for _, file := range frame.TextFiles() {
+		if err := os.WriteFile(base+file.Suffix, []byte(file.Contents), 0o644); err != nil {
+			return err
+		}
 	}
 	return frame.WritePNG(base + ".png")
 }

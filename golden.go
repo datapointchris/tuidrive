@@ -43,11 +43,8 @@ func (term *Terminal) compareGolden(name string, frame Frame) {
 	if err != nil {
 		term.t.Fatalf("tuidrive: %v", err)
 	}
-	for _, file := range []struct{ path, got string }{
-		{base + ".txt", frame.Text()},
-		{base + ".style", frame.Style()},
-	} {
-		if err := compareGoldenFile(file.path, file.got, update); err != nil {
+	for _, file := range frame.TextFiles() {
+		if err := compareGoldenFile(base+file.Suffix, file.Contents, update); err != nil {
 			term.t.Errorf("tuidrive: %v", err)
 		}
 	}

@@ -208,6 +208,23 @@ func (f Frame) Style() string {
 	return b.String()
 }
 
+// TextFile is one file of a frame's text form: the suffix its path takes after
+// the frame's name, and what the file holds.
+type TextFile struct {
+	Suffix   string
+	Contents string
+}
+
+// TextFiles returns the files that hold a frame's text form: NAME.txt holding
+// Text and NAME.style holding Style. A golden and a saved frame both follow this
+// layout, so a golden can be made from a saved frame by copying it.
+func (f Frame) TextFiles() []TextFile {
+	return []TextFile{
+		{Suffix: ".txt", Contents: f.Text()},
+		{Suffix: ".style", Contents: f.Style()},
+	}
+}
+
 func isBlank(cell frameCell) bool {
 	return strings.TrimSpace(cell.text) == ""
 }
