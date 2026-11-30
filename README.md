@@ -39,6 +39,8 @@ tuidrive run open-row.keys --out frames --env INBOX_DB=/tmp/inbox.db -- ./inbox
 - **Each run starts from clean state.** `PATH` is the only variable the program inherits, and
   `HOME` and every XDG directory sit under a scratch directory that is removed afterward. Point
   the program at its data with `--env`.
+- **The program starts in that scratch directory**, so a relative path among its arguments
+  resolves there. `--dir .` runs it where you are.
 - **A step the program failed exits 1 and prints the screen it was looking at**, with the script's
   line. A program that ends with a code other than 0 fails the run too, unless an `exits` line names
   that code.

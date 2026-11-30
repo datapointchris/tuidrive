@@ -88,7 +88,7 @@ func (e interruptedError) Error() string { return "interrupted by " + e.signal.S
 func rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "tuidrive",
-		Short: "Drive a terminal program's real binary on a pty, with nobody at the keyboard",
+		Short: "Drive a terminal program on a pty, with nobody at the keyboard",
 		Long: `tuidrive runs a terminal program's real binary on a pty at a fixed size, presses
 keys, waits on named text, and prints or saves the screen.
 
@@ -122,17 +122,19 @@ func runCommand() *cobra.Command {
 	var options runOptions
 	cmd := &cobra.Command{
 		Use:   "run <script> [flags] -- <program> [args...]",
-		Short: "Replay a key script against a program, and print or save its frames",
+		Short: "Replay a script, print its frames",
 		Long: `Replay a key script against a program started from clean state. Each frame the
 script names prints to stdout, and its time since the start prints to stderr.
 With --out it is also saved as NAME.txt, NAME.style and NAME.png. A script that
 names no frame prints the screen it ended on, as "end".
 
 A script of - reads from stdin. PATH is the only variable the program inherits,
-so anything else it should read goes through --env. A step the program failed
-prints the screen it was looking at and exits 1, and so does a program that
-ended with a code other than 0 where no exits line named it. A command line or
-script that cannot run exits 2.
+so anything else it should read goes through --env. The program starts in a
+scratch directory, so a relative path among its arguments resolves there, and
+--dir . runs it where you are. A step the program failed prints the screen it
+was looking at and exits 1, and so does a program that ended with a code other
+than 0 where no exits line named it. A command line or script that cannot run
+exits 2.
 
 ` + keyscript.Syntax,
 		Example: `  tuidrive run open-row.keys -- ./inbox
@@ -152,7 +154,7 @@ script that cannot run exits 2.
 	flags := cmd.Flags()
 	flags.StringVar(&options.size, "size", fmt.Sprintf("%dx%d", ptyscreen.DefaultCols, ptyscreen.DefaultRows), "screen size as COLSxROWS")
 	flags.StringArrayVar(&options.env, "env", nil, "NAME=VALUE to add to the program's environment, repeatable")
-	flags.StringVar(&options.dir, "dir", "", "working directory for the program (default a scratch directory)")
+	flags.StringVar(&options.dir, "dir", "", "working directory for the program, such as . for where you are (default a scratch directory)")
 	flags.StringVar(&options.out, "out", "", "directory to save each frame into as NAME.txt, NAME.style and NAME.png")
 	flags.DurationVar(&options.timeout, "timeout", ptyscreen.DefaultWaitTimeout, "bound on each wait, until a script's timeout verb changes it")
 	return cmd
@@ -191,11 +193,28 @@ func run(cmd *cobra.Command, scriptPath, programPath string, programArgs []strin
 	go func() { replayed <- replay(cmd, script, terminal, options.out) }()
 	select {
 	case err := <-replayed:
+		if options.dir == "" && programExited(err) {
+			return fmt.Errorf("%w\n%s", err, scratchDirHint)
+		}
 		return err
 	case received := <-interrupts:
 		caught, _ := received.(syscall.Signal)
 		return interruptedError{signal: caught}
 	}
+}
+
+// scratchDirHint follows a failure where the program ended with no --dir given.
+// A program that exits early is often one that could not open a file named by a
+// relative path, which resolved against the scratch directory rather than where
+// tuidrive ran.
+const scratchDirHint = "hint: the program ran in a scratch directory, so --dir . runs it where you are"
+
+// programExited reports whether err is a step or a script end that found the
+// program already gone.
+func programExited(err error) bool {
+	var waited *ptyscreen.WaitError
+	var exited *ptyscreen.ExitedError
+	return (errors.As(err, &waited) && waited.Exited) || errors.As(err, &exited)
 }
 
 func replay(cmd *cobra.Command, script *keyscript.Script, terminal *ptyscreen.Terminal, out string) error {
