@@ -16,6 +16,14 @@ const (
 	DefaultWaitTimeout = 10 * time.Second
 )
 
+// The largest size a Program may ask for. The emulator holds every cell in memory
+// at tens of bytes each, so 10000x10000 grows past 3 GB, while this ceiling stays
+// near 20 MB and is still wider and taller than any real screen.
+const (
+	MaxCols = 1000
+	MaxRows = 500
+)
+
 // Program names what to run and the environment it runs in.
 type Program struct {
 	// Path is a file path or a name on PATH.
@@ -50,6 +58,10 @@ func (p Program) withDefaults() Program {
 // Check refuses a program that could never start, for its own reason. Left to the
 // fork, a missing working directory reads as a missing binary.
 func (p Program) Check() error {
+	sized := p.withDefaults()
+	if err := CheckSize(sized.Cols, sized.Rows); err != nil {
+		return err
+	}
 	if _, err := p.resolvedPath(); err != nil {
 		return err
 	}
@@ -70,6 +82,14 @@ func (p Program) Check() error {
 func CheckWaitTimeout(timeout time.Duration) error {
 	if timeout <= 0 {
 		return fmt.Errorf("timeout needs a duration above zero, and got %s", timeout)
+	}
+	return nil
+}
+
+// CheckSize is the one bound on a screen size, for a flag and a Program alike.
+func CheckSize(cols, rows int) error {
+	if cols < 1 || cols > MaxCols || rows < 1 || rows > MaxRows {
+		return fmt.Errorf("screen size needs 1-%d columns and 1-%d rows, and got %dx%d", MaxCols, MaxRows, cols, rows)
 	}
 	return nil
 }

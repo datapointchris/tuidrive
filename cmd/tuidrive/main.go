@@ -269,8 +269,11 @@ func parseSize(size string) (cols, rows int, err error) {
 			rows, err = strconv.Atoi(rowsText)
 		}
 	}
-	if !ok || err != nil || cols < 1 || rows < 1 {
+	if !ok || err != nil {
 		return 0, 0, fmt.Errorf("--size takes COLSxROWS such as 100x30, and got %q", size)
+	}
+	if err := ptyscreen.CheckSize(cols, rows); err != nil {
+		return 0, 0, fmt.Errorf("--size: %w", err)
 	}
 	return cols, rows, nil
 }

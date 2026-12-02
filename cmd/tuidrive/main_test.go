@@ -129,6 +129,7 @@ func TestRunRefusesACommandLineThatCouldNeverRun(t *testing.T) {
 		"unknown command":  {"bogus"},
 		"no program":       {"run", "-"},
 		"bad size":         {"run", "-", "--size", "wide", "--", "sh"},
+		"oversized":        {"run", "-", "--size", "10000x10000", "--", "sh"},
 		"bad env":          {"run", "-", "--env", "NOEQUALS", "--", "sh"},
 		"missing binary":   {"run", "-", "--", "/nonexistent/program"},
 		"unknown flag":     {"run", "-", "--nope", "--", "sh"},
