@@ -1,7 +1,6 @@
 package ptyscreen
 
 import (
-	"bytes"
 	"fmt"
 	"image/color"
 	"regexp"
@@ -54,12 +53,7 @@ func (t *Terminal) captureInto(f *Frame) {
 		if cap(row) < cols {
 			row = make([]frameCell, 0, cols)
 		}
-		for x := 0; x < cols; {
-			cell := t.cellAt(x, y)
-			row = append(row, cell)
-			x += cell.width
-		}
-		cells[y] = row
+		cells[y] = t.appendRow(row, y, cols)
 	}
 	cursor := t.emulator.CursorPosition()
 	*f = Frame{
@@ -101,36 +95,33 @@ func (t *Terminal) cellAt(x, y int) frameCell {
 	return cell
 }
 
+// appendRow appends row y's cells to row, stepping past the columns a wide
+// cell covers. The caller holds mu, or is the emulator's own callback.
+func (t *Terminal) appendRow(row []frameCell, y, cols int) []frameCell {
+	for x := 0; x < cols; {
+		cell := t.cellAt(x, y)
+		row = append(row, cell)
+		x += cell.width
+	}
+	return row
+}
+
 // screenText is what currentFrame().rawText() returns, read straight from the
 // emulator. A wait reads it on every output, and needs the text alone, so it
-// skips building a frame of cells only to join them. The caller holds mu.
+// reuses one row of cells rather than capturing a whole frame. It formats
+// through rowText and joinLines, as Text does. The caller holds mu.
 func (t *Terminal) screenText() string {
 	if t.synchronizing {
 		return t.lastFinished.rawText()
 	}
 	cols, rows := t.emulator.Width(), t.emulator.Height()
-	var screen strings.Builder
-	var line []byte
-	blankRows := 0
+	lines := make([]string, rows)
+	row := make([]frameCell, 0, cols)
 	for y := range rows {
-		line = line[:0]
-		for x := 0; x < cols; {
-			cell := t.cellAt(x, y)
-			line = append(line, cell.text...)
-			x += cell.width
-		}
-		line = bytes.TrimRight(line, " ")
-		if len(line) == 0 {
-			blankRows++
-			continue
-		}
-		for ; blankRows > 0; blankRows-- {
-			screen.WriteByte('\n')
-		}
-		screen.Write(line)
-		screen.WriteByte('\n')
+		row = t.appendRow(row[:0], y, cols)
+		lines[y] = rowText(row)
 	}
-	return screen.String()
+	return joinLines(lines)
 }
 
 // Size returns the screen's columns and rows.
@@ -145,10 +136,18 @@ func (f Frame) rawText() string { return linesText(f.drawn) }
 
 func linesText(cells [][]frameCell) string {
 	lines := make([]string, len(cells))
-	last := -1
 	for y, row := range cells {
 		lines[y] = rowText(row)
-		if lines[y] != "" {
+	}
+	return joinLines(lines)
+}
+
+// joinLines ends each row's text with a newline and leaves the blank rows at the
+// bottom off, so an empty screen is "".
+func joinLines(lines []string) string {
+	last := -1
+	for y, line := range lines {
+		if line != "" {
 			last = y
 		}
 	}
