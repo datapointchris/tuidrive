@@ -109,6 +109,14 @@ func parseKey(name string) (uv.KeyPressEvent, bool) {
 	return uv.KeyPressEvent{}, false
 }
 
+// endsInEscape reports whether the emulator encodes key with a lone ESC byte
+// last. Escape does, and so does ctrl+[, which is the same control code, with
+// or without alt in front. A key sent too soon after that ESC reads as alt plus
+// the key.
+func endsInEscape(key uv.KeyPressEvent) bool {
+	return key.Code == uv.KeyEscape || (key.Code == '[' && key.Mod&uv.ModCtrl != 0)
+}
+
 func hasControlCode(code rune) bool {
 	return (code >= 'a' && code <= 'z') || strings.ContainsRune(controlPunctuation, code)
 }

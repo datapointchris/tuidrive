@@ -37,9 +37,10 @@ const (
 	// keyGap follows every key, so a program reads it alone. Bubble Tea v1 turns a
 	// burst of characters in one read into one key, and "jj" matches no binding.
 	keyGap = 5 * time.Millisecond
-	// escapeGap follows an escape key. A key arriving sooner reads as alt plus
-	// that key, and a terminal input parser waits a short timeout to tell them
-	// apart, DefaultEscTimeout in ultraviolet.
+	// escapeGap follows a key whose encoding ends in ESC, as endsInEscape decides.
+	// A key arriving sooner reads as alt plus that key, and a terminal input
+	// parser waits a short timeout to tell them apart, DefaultEscTimeout in
+	// ultraviolet.
 	escapeGap = 75 * time.Millisecond
 )
 
@@ -256,7 +257,7 @@ func (t *Terminal) Press(keys ...string) error {
 		if err := t.sendInput(func() { t.emulator.SendKey(key) }); err != nil {
 			return err
 		}
-		if name == "esc" {
+		if endsInEscape(key) {
 			time.Sleep(escapeGap)
 		} else {
 			time.Sleep(keyGap)
