@@ -269,7 +269,7 @@ type timeoutStep struct{ timeout time.Duration }
 func parseTimeout(argument string) (step, error) {
 	timeout, err := time.ParseDuration(argument)
 	if err != nil {
-		return nil, fmt.Errorf("timeout needs a duration such as 30s: %w", err)
+		return nil, fmt.Errorf("timeout takes a duration such as 30s, and got %q", argument)
 	}
 	if err := ptyscreen.CheckWaitTimeout(timeout); err != nil {
 		return nil, err
@@ -290,7 +290,7 @@ func parseExits(argument string) (step, error) {
 	}
 	code, err := strconv.Atoi(argument)
 	if err != nil {
-		return nil, fmt.Errorf("exits needs a code: %w", err)
+		return nil, fmt.Errorf("exits takes a whole-number exit code such as 0 or 3, or nothing for 0, and got %q", argument)
 	}
 	return exitsStep{code: code}, nil
 }
