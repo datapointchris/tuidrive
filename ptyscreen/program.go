@@ -121,6 +121,10 @@ var scratchDirs = map[string]string{
 	"XDG_STATE_HOME":  "state",
 }
 
+// workDir is the working directory a program starts in when its Program names
+// no Dir. It sits under the scratch directory beside scratchDirs.
+func workDir(scratch string) string { return filepath.Join(scratch, "work") }
+
 // createScratchDirs makes the short-lived tree a program runs under. It sits
 // directly under the system's temporary directory rather than under a test's,
 // because a Unix socket path stops at about 108 bytes and a test's directory
@@ -136,7 +140,7 @@ func createScratchDirs() (string, error) {
 			return "", fmt.Errorf("scratch directory: %w", err)
 		}
 	}
-	if err := os.Mkdir(filepath.Join(scratch, "work"), 0o700); err != nil {
+	if err := os.Mkdir(workDir(scratch), 0o700); err != nil {
 		_ = os.RemoveAll(scratch)
 		return "", fmt.Errorf("scratch directory: %w", err)
 	}

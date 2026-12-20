@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -95,7 +94,7 @@ func Open(program Program) (*Terminal, error) {
 	cmd.Env = program.environ(scratch)
 	cmd.Dir = program.Dir
 	if cmd.Dir == "" {
-		cmd.Dir = filepath.Join(scratch, "work")
+		cmd.Dir = workDir(scratch)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
