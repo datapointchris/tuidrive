@@ -17,24 +17,51 @@ import (
 	"github.com/datapointchris/tuidrive/ptyscreen"
 )
 
+// verb is one word a script line can start with. Its name is the first word of
+// usage, so the grammar Syntax prints and the words parseLine reads are one list.
+type verb struct {
+	usage string
+	says  string
+	parse func(argument string) (step, error)
+}
+
+func (v verb) name() string { return strings.Fields(v.usage)[0] }
+
+// verbs is every verb, in the order Syntax lists them.
+var verbs = []verb{
+	{"press KEY...", "send keys, such as j enter ctrl+c", parsePress},
+	{"type TEXT", "send text to a text field", parseType},
+	{"wait MATCH", "wait for MATCH to be on the screen", func(argument string) (step, error) { return parseWait(argument, false) }},
+	{"gone MATCH", "wait for MATCH to be off the screen", func(argument string) (step, error) { return parseWait(argument, true) }},
+	{"frame NAME", "read the settled screen as a frame called NAME", parseFrame},
+	{"mask /REGEX/ TOKEN", "replace each match with TOKEN in every later frame", parseMask},
+	{"timeout DURATION", "bound the waits that follow, such as 30s", parseTimeout},
+	{"exits [CODE]", "wait for the program to exit with CODE, 0 by default", parseExits},
+}
+
 // Syntax is the script grammar, printed by the command's help and for an unknown verb.
-var Syntax = `A script is one verb per line. A line starting with # is a comment.
-
-  press KEY...          send keys, such as j enter ctrl+c
-  type TEXT             send text to a text field
-  wait MATCH            wait for MATCH to be on the screen
-  gone MATCH            wait for MATCH to be off the screen
-  frame NAME            read the settled screen as a frame called NAME
-  mask /REGEX/ TOKEN    replace each match with TOKEN in every later frame
-  timeout DURATION      bound the waits that follow, such as 30s
-  exits [CODE]          wait for the program to exit with CODE, 0 by default
-
+var Syntax = "A script is one verb per line. A line starting with # is a comment.\n\n" +
+	verbLines() + `
 MATCH is bare text, "quoted text" or /a regular expression/. Text matches
 within one row. A pattern reads the whole screen as one line per row, so (?m)^
 and $ anchor a row. TEXT and TOKEN are bare or quoted. A line ends with its
 text, so # in the middle of a line is part of it.
 
 ` + ptyscreen.KeyNames
+
+// verbLines lists each verb's usage and what it does, with the descriptions
+// aligned four spaces past the longest usage.
+func verbLines() string {
+	width := 0
+	for _, v := range verbs {
+		width = max(width, len(v.usage))
+	}
+	var b strings.Builder
+	for _, v := range verbs {
+		fmt.Fprintf(&b, "  %-*s%s\n", width+4, v.usage, v.says)
+	}
+	return b.String()
+}
 
 // Script is a parsed key script.
 type Script struct {
@@ -120,26 +147,12 @@ func (n numberedStep) run(state *replay) error {
 func parseLine(line string) (step, error) {
 	verb, argument, _ := strings.Cut(line, " ")
 	argument = strings.TrimSpace(argument)
-	switch verb {
-	case "press":
-		return parsePress(argument)
-	case "type":
-		return parseType(argument)
-	case "wait":
-		return parseWait(argument, false)
-	case "gone":
-		return parseWait(argument, true)
-	case "frame":
-		return parseFrame(argument)
-	case "mask":
-		return parseMask(argument)
-	case "timeout":
-		return parseTimeout(argument)
-	case "exits":
-		return parseExits(argument)
-	default:
-		return nil, fmt.Errorf("unknown verb %q.\n%s", verb, Syntax)
+	for _, known := range verbs {
+		if known.name() == verb {
+			return known.parse(argument)
+		}
 	}
+	return nil, fmt.Errorf("unknown verb %q.\n%s", verb, Syntax)
 }
 
 type pressStep struct{ keys []string }
