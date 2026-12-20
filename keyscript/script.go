@@ -124,10 +124,12 @@ func (s *Script) Run(terminal *ptyscreen.Terminal, sink FrameSink) error {
 	if state.expectsExit {
 		return nil
 	}
-	if err := terminal.FailedExit(); err != nil {
-		return fmt.Errorf("%s: the script ended with no exits line: %w", s.name, err)
+	err := terminal.FailedExit()
+	var exited *ptyscreen.ExitedError
+	if errors.As(err, &exited) {
+		return fmt.Errorf("%s: the script has no exits line, so add \"exits %d\" to expect this exit: %w", s.name, exited.Code, err)
 	}
-	return nil
+	return err
 }
 
 // numberedStep names the line in a failure.
