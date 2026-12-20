@@ -193,7 +193,7 @@ func run(cmd *cobra.Command, scriptPath, programPath string, programArgs []strin
 	go func() { replayed <- replay(cmd, script, terminal, options.out) }()
 	select {
 	case err := <-replayed:
-		if options.dir == "" && programExited(err) {
+		if options.dir == "" && programExited(err) && namesRelativePath(programArgs) {
 			return fmt.Errorf("%w\n%s", err, scratchDirHint)
 		}
 		return err
@@ -203,11 +203,34 @@ func run(cmd *cobra.Command, scriptPath, programPath string, programArgs []strin
 	}
 }
 
-// scratchDirHint follows a failure where the program ended with no --dir given.
-// A program that exits early is often one that could not open a file named by a
-// relative path, which resolved against the scratch directory rather than where
-// tuidrive ran.
+// scratchDirHint follows a failure where the program ended with no --dir given
+// and an argument names a relative path that exists where tuidrive runs. That
+// path resolved against the scratch directory instead, which is a common reason
+// for a program to exit early. With no such argument, nothing points at the
+// working directory, so the error ends at the screen.
 const scratchDirHint = "hint: the program ran in a scratch directory, so --dir . runs it where you are"
+
+// namesRelativePath reports whether an argument, or the value after = in one
+// such as --file=notes.txt, is a relative path to something that exists here.
+// The program's own path is resolved before it starts, so only its arguments
+// can resolve differently in the scratch directory.
+func namesRelativePath(args []string) bool {
+	for _, arg := range args {
+		candidates := []string{arg}
+		if _, value, ok := strings.Cut(arg, "="); ok {
+			candidates = append(candidates, value)
+		}
+		for _, path := range candidates {
+			if path == "" || filepath.IsAbs(path) {
+				continue
+			}
+			if _, err := os.Stat(path); err == nil {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // programExited reports whether err is a step or a script end that found the
 // program already gone.
