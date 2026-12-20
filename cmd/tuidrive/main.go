@@ -263,7 +263,7 @@ func (o runOptions) program(path string, args []string) (ptyscreen.Program, erro
 		return ptyscreen.Program{}, err
 	}
 	if err := ptyscreen.CheckWaitTimeout(o.timeout); err != nil {
-		return ptyscreen.Program{}, err
+		return ptyscreen.Program{}, fmt.Errorf("--timeout: %w", err)
 	}
 	env := make(map[string]string, len(o.env))
 	for _, pair := range o.env {

@@ -81,7 +81,7 @@ func (p Program) Check() error {
 // CheckWaitTimeout is the one bound on a wait, for a flag and a script's verb alike.
 func CheckWaitTimeout(timeout time.Duration) error {
 	if timeout <= 0 {
-		return fmt.Errorf("timeout needs a duration above zero, and got %s", timeout)
+		return fmt.Errorf("a wait timeout needs a duration above zero, and got %s", timeout)
 	}
 	return nil
 }
