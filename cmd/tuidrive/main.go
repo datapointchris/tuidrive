@@ -307,7 +307,12 @@ func parseScript(stdin io.Reader, path string) (*keyscript.Script, error) {
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		// A PathError repeats the path, so only the reason inside it is printed.
+		var pathError *os.PathError
+		if errors.As(err, &pathError) {
+			err = pathError.Err
+		}
+		return nil, fmt.Errorf("script %q: %w; run takes a script file, or - to read the script from stdin", path, err)
 	}
 	defer func() { _ = file.Close() }()
 	return keyscript.Parse(path, file)
