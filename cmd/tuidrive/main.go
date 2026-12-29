@@ -96,8 +96,8 @@ Every run starts the program from clean state: a built environment, with HOME
 and every XDG directory under a scratch directory that is removed afterward. So
 a script that shows a bug replays the same way every time, and a Go test can
 commit it.`,
-		Example: `  tuidrive run open-row.keys -- ./inbox
-  tuidrive run open-row.keys --env INBOX_DB=/tmp/inbox.db -- ./inbox`,
+		Example: `  printf 'wait hello\nframe greeting\n' | tuidrive run - -- sh -c 'printf hello; sleep 5'   # replay a script and print the frame it names
+  tuidrive update --check   # report whether a newer release exists, installing nothing`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       buildVersion(),
@@ -137,10 +137,10 @@ than 0 where no exits line named it. A command line or script that cannot run
 exits 2.
 
 ` + keyscript.Syntax,
-		Example: `  tuidrive run open-row.keys -- ./inbox
-  tuidrive run open-row.keys --size 80x24 --out frames -- ./inbox --flag
-  printf 'wait inbox\npress j enter\nwait kind:\nframe opened\n' |
-    tuidrive run - -- ./inbox`,
+		Example: `  printf 'wait hello\nframe greeting\n' | tuidrive run - -- sh -c 'printf hello; sleep 5'   # try a script from stdin before saving it to a file
+  printf 'wait hello\nframe greeting\n' | tuidrive run - --size 80x24 --out frames -- sh -c 'printf hello; sleep 5'   # save the frame as frames/greeting.txt, .style and .png
+  printf 'wait world\nframe greeting\n' | tuidrive run - --env GREETING=world -- sh -c 'printf "$GREETING"; sleep 5'   # hand the program a variable, since only PATH is inherited
+  printf 'wait done\nexits 3\n' | tuidrive run - -- sh -c 'printf done; exit 3'   # pass only when the program exits with code 3`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if cmd.ArgsLenAtDash() != 1 || len(args) < 2 {
 				return goclikit.UsageError(errors.New("run takes one script, then -- and the program: tuidrive run <script> -- <program> [args...]"))
