@@ -1,6 +1,8 @@
 package keyscript
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,8 +26,9 @@ func TestParseRefusesWhatCouldNeverRun(t *testing.T) {
 			if err == nil {
 				t.Fatalf("%q parsed", line)
 			}
-			if !strings.Contains(err.Error(), "flow.keys:3: ") {
-				t.Errorf("error lacks its line number: %v", err)
+			var bad *LineError
+			if !errors.As(err, &bad) || bad.Script != "flow.keys" || bad.Line != 3 || bad.Text != line {
+				t.Errorf("error does not name flow.keys line 3, %q: %#v", line, err)
 			}
 		})
 	}
@@ -33,12 +36,19 @@ func TestParseRefusesWhatCouldNeverRun(t *testing.T) {
 
 func TestParseReportsEveryBadLineAtOnce(t *testing.T) {
 	_, err := Parse("flow.keys", strings.NewReader("press nope\nwait ok\nframe ../x\n"))
-	if err == nil {
-		t.Fatal("a script with two bad lines parsed")
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		t.Fatalf("a script with two bad lines returned %#v, want each bad line's error", err)
 	}
-	for _, want := range []string{"flow.keys:1: ", "flow.keys:3: "} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error lacks %q: %v", want, err)
+	var lines []int
+	for _, problem := range joined.Unwrap() {
+		var bad *LineError
+		if !errors.As(problem, &bad) {
+			t.Fatalf("problem is not a LineError: %#v", problem)
 		}
+		lines = append(lines, bad.Line)
+	}
+	if !slices.Equal(lines, []int{1, 3}) {
+		t.Errorf("bad lines = %v, want [1 3]", lines)
 	}
 }

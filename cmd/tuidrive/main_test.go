@@ -14,6 +14,8 @@ import (
 	"github.com/datapointchris/goselfupdate/autoupdate"
 
 	"github.com/datapointchris/tuidrive"
+	"github.com/datapointchris/tuidrive/keyscript"
+	"github.com/datapointchris/tuidrive/ptyscreen"
 )
 
 // runTool runs the shipped path with the update check suppressed. goclikit resolves
@@ -85,10 +87,16 @@ func TestRunNamesTheFailedLineAndShowsTheScreen(t *testing.T) {
 	if err == nil {
 		t.Fatal("a wait that cannot pass passed")
 	}
-	for _, want := range []string{"stdin:2: wait never drawn", `text "never drawn"`, "hello"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("error lacks %q:\n%v", want, err)
-		}
+	var failed *keyscript.LineError
+	if !errors.As(err, &failed) || failed.Script != "stdin" || failed.Line != 2 || failed.Text != "wait never drawn" {
+		t.Errorf("error does not name stdin line 2, wait never drawn: %#v", err)
+	}
+	var waited *ptyscreen.WaitError
+	if !errors.As(err, &waited) {
+		t.Fatalf("error carries no wait failure: %v", err)
+	}
+	if waited.Want != `text "never drawn"` || !strings.Contains(waited.Frame.Text(), "hello") {
+		t.Errorf("wait failure wants %q on a screen of %q, want text \"never drawn\" on the screen holding hello", waited.Want, waited.Frame.Text())
 	}
 	if errors.Is(err, goclikit.ErrUsage) {
 		t.Errorf("a failed wait reads as a bad command line, which exits 2: %v", err)

@@ -66,8 +66,24 @@ func verbLines() string {
 // Script is a parsed key script.
 type Script struct {
 	name  string
-	steps []step
+	steps []numberedStep
 }
+
+// LineError is a script line that could not parse, or a step that failed. It
+// carries the script's name and the line's number and text, so a caller reads
+// them as values rather than out of the message.
+type LineError struct {
+	Script string
+	Line   int
+	Text   string
+	Err    error
+}
+
+func (e *LineError) Error() string {
+	return fmt.Sprintf("%s:%d: %s: %v", e.Script, e.Line, e.Text, e.Err)
+}
+
+func (e *LineError) Unwrap() error { return e.Err }
 
 // FrameSink receives each frame a script names.
 type FrameSink func(name string, frame ptyscreen.Frame) error
@@ -97,7 +113,7 @@ func Parse(name string, source io.Reader) (*Script, error) {
 		}
 		parsed, err := parseLine(line)
 		if err != nil {
-			problems = append(problems, fmt.Errorf("%s:%d: %w", name, number, err))
+			problems = append(problems, &LineError{Script: name, Line: number, Text: line, Err: err})
 			continue
 		}
 		script.steps = append(script.steps, numberedStep{number: number, line: line, step: parsed})
@@ -117,8 +133,8 @@ func Parse(name string, source io.Reader) (*Script, error) {
 func (s *Script) Run(terminal *ptyscreen.Terminal, sink FrameSink) error {
 	state := &replay{terminal: terminal, sink: sink}
 	for _, current := range s.steps {
-		if err := current.run(state); err != nil {
-			return fmt.Errorf("%s:%w", s.name, err)
+		if err := current.step.run(state); err != nil {
+			return &LineError{Script: s.name, Line: current.number, Text: current.line, Err: err}
 		}
 	}
 	if state.expectsExit {
@@ -132,18 +148,11 @@ func (s *Script) Run(terminal *ptyscreen.Terminal, sink FrameSink) error {
 	return err
 }
 
-// numberedStep names the line in a failure.
+// numberedStep keeps a step's line, so a failure can name it.
 type numberedStep struct {
 	number int
 	line   string
 	step   step
-}
-
-func (n numberedStep) run(state *replay) error {
-	if err := n.step.run(state); err != nil {
-		return fmt.Errorf("%d: %s: %w", n.number, n.line, err)
-	}
-	return nil
 }
 
 func parseLine(line string) (step, error) {
